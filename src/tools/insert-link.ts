@@ -67,7 +67,11 @@ export async function handleInsertLink(input: any): Promise<ToolResponse> {
     const separator = validatedInput.useEUFormat ? ';' : ',';
 
     // HYPERLINK is the same in both formats, just separator changes
-    const hyperlinkFormula = `=HYPERLINK("${validatedInput.url}"${separator}"${displayText}")`;
+    // A quote inside a formula string literal is written doubled. Left as is, it
+    // ends the literal early: the link breaks, or the rest of the text runs as
+    // formula.
+    const quote = (value: string) => `"${value.replace(/"/g, '""')}"`;
+    const hyperlinkFormula = `=HYPERLINK(${quote(validatedInput.url)}${separator}${quote(displayText)})`;
 
     // Update the cell with the HYPERLINK formula
     const updateResponse = await sheets.spreadsheets.values.update({

@@ -231,17 +231,7 @@ export interface DeleteRowsInput {
 }
 
 // Chart types
-export type ChartType =
-  | 'COLUMN'
-  | 'BAR'
-  | 'LINE'
-  | 'AREA'
-  | 'PIE'
-  | 'SCATTER'
-  | 'COMBO'
-  | 'HISTOGRAM'
-  | 'CANDLESTICK'
-  | 'WATERFALL';
+export type ChartType = 'COLUMN' | 'BAR' | 'LINE' | 'AREA' | 'PIE' | 'SCATTER' | 'COMBO';
 
 export interface ChartPosition {
   overlayPosition: {

@@ -73,7 +73,7 @@ export const ERROR_MESSAGES = {
   CHART_POSITION_REQUIRED: 'position is required and must be an object',
   CHART_SERIES_REQUIRED: 'series is required and must be a non-empty array',
   INVALID_CHART_TYPE:
-    'Invalid chart type. Must be one of: COLUMN, BAR, LINE, AREA, PIE, SCATTER, COMBO, HISTOGRAM, CANDLESTICK, WATERFALL',
+    'Invalid chart type. Must be one of: COLUMN, BAR, LINE, AREA, PIE, SCATTER, COMBO',
   INVALID_AXIS_POSITION: 'targetAxis must be either "LEFT_AXIS" or "RIGHT_AXIS"',
   INVALID_LEGEND_POSITION:
     'legend position must be one of: BOTTOM_LEGEND, LEFT_LEGEND, RIGHT_LEGEND, TOP_LEGEND, NO_LEGEND',

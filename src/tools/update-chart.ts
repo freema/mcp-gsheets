@@ -6,6 +6,8 @@ import { validateUpdateChartInput } from '../utils/validators.js';
 import { formatToolResponse } from '../utils/formatters.js';
 import { parseJsonInput } from '../utils/json-parser.js';
 import { ToolResponse } from '../types/tools.js';
+import { extractSheetName, getSheetId, parseRange } from '../utils/range-helpers.js';
+import { seriesTypeFor } from './create-chart.js';
 
 export const updateChartTool: Tool = {
   name: 'sheets_update_chart',
@@ -27,18 +29,7 @@ export const updateChartTool: Tool = {
       },
       chartType: {
         type: 'string',
-        enum: [
-          'COLUMN',
-          'BAR',
-          'LINE',
-          'AREA',
-          'PIE',
-          'SCATTER',
-          'COMBO',
-          'HISTOGRAM',
-          'CANDLESTICK',
-          'WATERFALL',
-        ],
+        enum: ['COLUMN', 'BAR', 'LINE', 'AREA', 'PIE', 'SCATTER', 'COMBO'],
         description: 'Updated chart type (optional)',
       },
       title: {
@@ -133,12 +124,14 @@ export async function handleUpdateChart(input: any): Promise<ToolResponse> {
     });
 
     let currentChart: sheets_v4.Schema$EmbeddedChart | undefined;
+    let chartSheetId = 0;
 
     // Find the chart in the spreadsheet
     for (const sheet of spreadsheet.data.sheets || []) {
       const chart = sheet.charts?.find((c: any) => c.chartId === validatedInput.chartId);
       if (chart) {
         currentChart = chart;
+        chartSheetId = sheet.properties?.sheetId ?? 0;
         break;
       }
     }
@@ -207,56 +200,62 @@ export async function handleUpdateChart(input: any): Promise<ToolResponse> {
     }
 
     // Update series if provided
-    if (validatedInput.series && updatedChart.spec!.basicChart) {
-      updatedChart.spec!.basicChart.series = validatedInput.series.map((series, _index) => {
-        const basicSeries: sheets_v4.Schema$BasicChartSeries = {
-          series: {
-            sourceRange: {
-              sources: [
-                {
-                  sheetId: (validatedInput.position?.overlayPosition?.anchorCell?.sheetId ||
-                    currentChart.position?.overlayPosition?.anchorCell?.sheetId) as number,
-                  startRowIndex: 0,
-                  startColumnIndex: 0,
-                  endRowIndex: 100,
-                  endColumnIndex: 1,
-                },
-              ],
-            },
-          },
-          targetAxis: series.targetAxis || 'LEFT_AXIS',
-        };
+    if (validatedInput.series) {
+      const sourcesFor = async (sourceRange: string) => {
+        const { sheetName, range: cleanRange } = extractSheetName(sourceRange);
+        // A range without a sheet name means the sheet the chart is on.
+        const sheetId = sheetName
+          ? await getSheetId(sheets, validatedInput.spreadsheetId, sheetName)
+          : chartSheetId;
+        return { sourceRange: { sources: [parseRange(cleanRange, sheetId)] } };
+      };
 
-        if (series.type !== undefined) {
-          basicSeries.type = series.type;
-        } else if (validatedInput.chartType !== undefined) {
-          basicSeries.type = validatedInput.chartType;
+      if (updatedChart.spec!.basicChart) {
+        const basicSeriesList: sheets_v4.Schema$BasicChartSeries[] = [];
+        for (const series of validatedInput.series) {
+          basicSeriesList.push({
+            series: await sourcesFor(series.sourceRange),
+            targetAxis: series.targetAxis || 'LEFT_AXIS',
+            ...seriesTypeFor(
+              series.type,
+              validatedInput.chartType ?? updatedChart.spec!.basicChart.chartType ?? undefined
+            ),
+          });
         }
+        updatedChart.spec!.basicChart.series = basicSeriesList;
+      } else if (updatedChart.spec!.pieChart) {
+        updatedChart.spec!.pieChart.series = await sourcesFor(
+          validatedInput.series[0]!.sourceRange
+        );
+      }
+    }
 
-        return basicSeries;
+    const requests: sheets_v4.Schema$Request[] = [];
+
+    // Move the chart only when a position was given. The mask is relative to
+    // newPosition.overlayPosition, so it lists overlay fields, not "position".
+    if (validatedInput.position) {
+      const overlayFields = Object.keys(validatedInput.position.overlayPosition ?? {});
+      requests.push({
+        updateEmbeddedObjectPosition: {
+          objectId: validatedInput.chartId,
+          newPosition: validatedInput.position,
+          ...(overlayFields.length > 0 ? { fields: overlayFields.join(',') } : {}),
+        },
       });
     }
+
+    requests.push({
+      updateChartSpec: {
+        chartId: validatedInput.chartId,
+        spec: updatedChart.spec!,
+      },
+    });
 
     // Update the chart
     const response = await sheets.spreadsheets.batchUpdate({
       spreadsheetId: validatedInput.spreadsheetId,
-      requestBody: {
-        requests: [
-          {
-            updateEmbeddedObjectPosition: {
-              objectId: validatedInput.chartId,
-              newPosition: updatedChart.position,
-              fields: 'position',
-            },
-          },
-          {
-            updateChartSpec: {
-              chartId: validatedInput.chartId,
-              spec: updatedChart.spec,
-            },
-          },
-        ],
-      },
+      requestBody: { requests },
     });
 
     return formatToolResponse(`Successfully updated chart ${validatedInput.chartId}`, {

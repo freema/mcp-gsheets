@@ -69,18 +69,7 @@ export const createChartTool: Tool = {
       },
       chartType: {
         type: 'string',
-        enum: [
-          'COLUMN',
-          'BAR',
-          'LINE',
-          'AREA',
-          'PIE',
-          'SCATTER',
-          'COMBO',
-          'HISTOGRAM',
-          'CANDLESTICK',
-          'WATERFALL',
-        ],
+        enum: ['COLUMN', 'BAR', 'LINE', 'AREA', 'PIE', 'SCATTER', 'COMBO'],
         description: 'Type of chart to create',
       },
       title: {
@@ -149,6 +138,18 @@ export const createChartTool: Tool = {
     required: ['spreadsheetId', 'position', 'chartType', 'series'],
   },
 };
+
+/**
+ * A series type only means something on a COMBO chart, where it has to be
+ * given per series; 'COMBO' itself is not a series type.
+ */
+export function seriesTypeFor(
+  seriesType: string | undefined,
+  chartType: string | undefined
+): { type?: string } {
+  const type = seriesType ?? (chartType === 'COMBO' ? undefined : chartType);
+  return type === undefined ? {} : { type };
+}
 
 export async function handleCreateChart(input: any): Promise<ToolResponse> {
   try {
@@ -340,7 +341,7 @@ export async function handleCreateChart(input: any): Promise<ToolResponse> {
             },
           },
           targetAxis: series.targetAxis || 'LEFT_AXIS',
-          type: series.type || validatedInput.chartType,
+          ...seriesTypeFor(series.type, validatedInput.chartType),
         });
       }
 
@@ -414,9 +415,23 @@ export async function handleCreateChart(input: any): Promise<ToolResponse> {
         },
       };
 
-      // For pie charts, domain is usually labels (assume column A)
       const match = cleanRange.match(/[A-Z]+(\d+):[A-Z]+(\d+)/);
-      if (match) {
+      if (validatedInput.domainRange) {
+        // Labels from the range the caller named
+        const { sheetName: domainSheetName, range: domainCleanRange } = extractSheetName(
+          validatedInput.domainRange
+        );
+        const domainSheetId = domainSheetName
+          ? await getSheetId(sheets, validatedInput.spreadsheetId, domainSheetName)
+          : seriesSheetId;
+
+        chartSpec.pieChart.domain = {
+          sourceRange: {
+            sources: [parseRange(domainCleanRange, domainSheetId)],
+          },
+        };
+      } else if (match) {
+        // Otherwise assume the labels are in column A
         const domainRange = `A${match[1]}:A${match[2]}`;
         const domainGridRange = parseRange(domainRange, seriesSheetId);
 

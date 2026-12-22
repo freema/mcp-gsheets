@@ -348,18 +348,25 @@ export function validateBatchFormatCellsInput(input: any): BatchFormatCellsInput
 }
 
 // Chart validators
-const VALID_CHART_TYPES: ChartType[] = [
-  'COLUMN',
-  'BAR',
-  'LINE',
-  'AREA',
-  'PIE',
-  'SCATTER',
-  'COMBO',
-  'HISTOGRAM',
-  'CANDLESTICK',
-  'WATERFALL',
-];
+const VALID_CHART_TYPES: ChartType[] = ['COLUMN', 'BAR', 'LINE', 'AREA', 'PIE', 'SCATTER', 'COMBO'];
+
+/**
+ * Chart types the Sheets API has, but with their own spec (histogramChart,
+ * candlestickChart, waterfallChart) that these tools do not build. They used
+ * to be sent as a basicChart, whose chartType enum does not contain them.
+ */
+const UNSUPPORTED_CHART_TYPES = ['HISTOGRAM', 'CANDLESTICK', 'WATERFALL'];
+
+function validateChartType(chartType: any): void {
+  if (UNSUPPORTED_CHART_TYPES.includes(chartType)) {
+    throw new Error(
+      `Chart type ${chartType} is not supported. Supported types: ${VALID_CHART_TYPES.join(', ')}.`
+    );
+  }
+  if (!VALID_CHART_TYPES.includes(chartType)) {
+    throw new Error(ERROR_MESSAGES.INVALID_CHART_TYPE);
+  }
+}
 
 export function validateCreateChartInput(input: any): CreateChartInput {
   validateSpreadsheetIdField(input.spreadsheetId);
@@ -372,9 +379,7 @@ export function validateCreateChartInput(input: any): CreateChartInput {
     throw new Error(ERROR_MESSAGES.CHART_TYPE_REQUIRED);
   }
 
-  if (!VALID_CHART_TYPES.includes(input.chartType)) {
-    throw new Error(ERROR_MESSAGES.INVALID_CHART_TYPE);
-  }
+  validateChartType(input.chartType);
 
   if (!input.series || !Array.isArray(input.series) || input.series.length === 0) {
     throw new Error(ERROR_MESSAGES.CHART_SERIES_REQUIRED);
@@ -448,8 +453,8 @@ export function validateUpdateChartInput(input: any): UpdateChartInput {
     throw new Error(ERROR_MESSAGES.CHART_ID_REQUIRED);
   }
 
-  if (input.chartType && !VALID_CHART_TYPES.includes(input.chartType)) {
-    throw new Error(ERROR_MESSAGES.INVALID_CHART_TYPE);
+  if (input.chartType) {
+    validateChartType(input.chartType);
   }
 
   // Validate series if provided
