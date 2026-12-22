@@ -5,6 +5,56 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.11.3] - 2026-12-22
+
+### Fixed
+- `sheets_format_cells` and `sheets_batch_format_cells` no longer reset
+  formatting they were not asked to change. The request used the field mask
+  `userEnteredFormat`, which covers the whole cell format, so "make the header
+  bold" also cleared background colour, number format and borders. The mask
+  now lists only the properties that were set (for example
+  `userEnteredFormat.textFormat.bold`). A format that sets nothing is rejected.
+- `sheets_insert_rows` no longer overwrites existing rows. With `values` and
+  no `rows` it inserted one row and then wrote every value row, so the rows
+  below the new one were overwritten. `rows` now defaults to the number of
+  value rows, and a `rows` smaller than `values` is rejected before anything
+  is sent.
+- `sheets_insert_date` writes the day that was asked for. Dates were formatted
+  through UTC, so east of UTC `2026-12-22` was written as `2026-12-21`. The
+  date number format is now applied to the cell the date went into, not to A1
+  of the first sheet.
+- `sheets_update_chart` uses the `sourceRange` of each series (it charted
+  A1:A100 whatever was passed) and updates pie chart series too. It moves the
+  chart only when `position` is given and sends a valid field mask for the
+  move; the old mask `position` is not a field of the overlay position.
+- `sheets_create_chart` honours `domainRange` for PIE charts and no longer
+  sends `COMBO` as a series type.
+- `sheets_check_access` returns its result as tool content (clients received
+  an empty result) and no longer sends `[['']]` to A1 to test write access.
+  Write access is probed with an empty write that has nothing to apply;
+  `canWrite` is `null` when the answer is not clear from the response.
+- `sheets_insert_link` doubles quotes in the URL and display text, so a quote
+  can no longer break the `HYPERLINK` formula or turn the rest of the text
+  into formula.
+- Failed tool calls set `isError: true`. Errors were returned as ordinary
+  results, so clients treated them as success.
+- README: corrected parameter names (`text`, `formatRequests`, `rules`, chart
+  parameters, sheet properties) and added `sheets_get_border_map` and
+  `sheets_compare_ranges` to the tool list.
+- `package.json` no longer points `types` at a `dist/index.d.ts` that is not
+  in the package.
+
+### Changed
+- Chart types `HISTOGRAM`, `CANDLESTICK` and `WATERFALL` are rejected with a
+  clear error and removed from the tool schemas. They need their own chart
+  spec in the Sheets API; they were sent as a basic chart, whose type list
+  does not contain them.
+- Tool annotations: `destructiveHint: false` is now set only on writes that
+  purely add (append, insert, create, duplicate, copy). Tools that overwrite
+  values, formatting or merges keep the default `destructiveHint: true`.
+  `idempotentHint` is no longer set on inserts, creates, duplicates, copies
+  and row/column deletes, where a repeated call changes more.
+
 ## [1.11.2] - 2026-11-23
 
 ### Changed

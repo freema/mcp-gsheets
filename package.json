@@ -1,13 +1,12 @@
 {
   "name": "mcp-gsheets",
-  "version": "1.11.2",
+  "version": "1.11.3",
   "mcpName": "io.github.freema/mcp-gsheets",
   "description": "Model Context Protocol (MCP) server for Google Sheets API integration",
   "author": "freema",
   "license": "MIT",
   "type": "module",
   "main": "dist/index.js",
-  "types": "dist/index.d.ts",
   "bin": {
     "mcp-gsheets": "./dist/index.js"
   },
