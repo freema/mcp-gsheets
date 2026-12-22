@@ -101,18 +101,31 @@ export const READ_ONLY_TOOLS: ReadonlySet<string> = new Set([
 ]);
 
 /**
- * Tools that remove data outright, as opposed to overwriting it. Surfaced as
- * `destructiveHint` so a client can warn before running them.
+ * Writes that only add: nothing that existed before the call is changed or
+ * removed. Everything else that writes keeps the spec default
+ * `destructiveHint: true` — the MCP spec reserves `false` for "only additive
+ * updates", and overwriting values, formats or merges is not additive.
  */
-const DESTRUCTIVE_TOOLS: ReadonlySet<string> = new Set([
-  'sheets_clear_values',
-  'sheets_delete_sheet',
-  'sheets_batch_delete_sheets',
+export const ADDITIVE_TOOLS: ReadonlySet<string> = new Set([
+  'sheets_append_values',
+  'sheets_insert_rows',
+  'sheets_insert_sheet',
+  'sheets_create_spreadsheet',
+  'sheets_duplicate_sheet',
+  'sheets_copy_to',
+  'sheets_create_chart',
+  'sheets_add_table',
+  'sheets_add_conditional_formatting',
+]);
+
+/**
+ * Writes where a second identical call changes more: it appends, inserts or
+ * creates again, or deletes the rows/columns that moved into the same index.
+ */
+export const NON_IDEMPOTENT_TOOLS: ReadonlySet<string> = new Set([
+  ...ADDITIVE_TOOLS,
   'sheets_delete_rows',
   'sheets_delete_columns',
-  'sheets_delete_chart',
-  'sheets_delete_table',
-  'sheets_unmerge_cells',
 ]);
 
 export interface ToolsetConfig {
@@ -200,12 +213,12 @@ export function annotationsFor(toolName: string): ToolAnnotations {
 
   const annotations: ToolAnnotations = {};
   // Default is destructive; only the reassuring case is worth stating.
-  if (!DESTRUCTIVE_TOOLS.has(toolName)) {
+  if (ADDITIVE_TOOLS.has(toolName)) {
     annotations.destructiveHint = false;
   }
-  // Reads and full-range writes land on the same result when repeated;
-  // appends do not.
-  if (toolName !== 'sheets_append_values') {
+  // Overwrites and whole-object deletes land on the same result when
+  // repeated; appends, inserts, creates and index-based deletes do not.
+  if (!NON_IDEMPOTENT_TOOLS.has(toolName)) {
     annotations.idempotentHint = true;
   }
   return annotations;

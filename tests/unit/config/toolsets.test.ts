@@ -4,6 +4,8 @@ import {
   TOOLSETS,
   TOOLSET_NAMES,
   READ_ONLY_TOOLS,
+  ADDITIVE_TOOLS,
+  NON_IDEMPOTENT_TOOLS,
   resolveToolsets,
   annotationsFor,
   ToolsetConfigError,
@@ -165,16 +167,89 @@ describe('annotationsFor', () => {
     expect(annotations.readOnlyHint).toBeUndefined();
   });
 
-  it('marks non-destructive writes explicitly', () => {
-    expect(annotationsFor('sheets_update_values')).toEqual({
-      destructiveHint: false,
-      idempotentHint: true,
-    });
+  it('treats writes that overwrite existing content as destructive', () => {
+    // Per the MCP spec destructiveHint: false means "only additive updates".
+    // Overwriting values, formats or merges is not additive.
+    for (const name of [
+      'sheets_update_values',
+      'sheets_batch_update_values',
+      'sheets_clear_values',
+      'sheets_format_cells',
+      'sheets_batch_format_cells',
+      'sheets_update_borders',
+      'sheets_merge_cells',
+      'sheets_unmerge_cells',
+      'sheets_update_sheet_properties',
+      'sheets_update_chart',
+      'sheets_update_table',
+      'sheets_insert_link',
+      'sheets_insert_date',
+      'sheets_delete_rows',
+      'sheets_delete_columns',
+      'sheets_delete_sheet',
+      'sheets_batch_delete_sheets',
+      'sheets_delete_chart',
+      'sheets_delete_table',
+    ]) {
+      expect(annotationsFor(name).destructiveHint, name).toBeUndefined();
+    }
   });
 
-  it('omits idempotentHint for append', () => {
-    expect(annotationsFor('sheets_append_values').idempotentHint).toBeUndefined();
-    expect(annotationsFor('sheets_update_values').idempotentHint).toBe(true);
+  it('marks purely additive writes as non-destructive', () => {
+    for (const name of [
+      'sheets_append_values',
+      'sheets_insert_rows',
+      'sheets_insert_sheet',
+      'sheets_create_spreadsheet',
+      'sheets_duplicate_sheet',
+      'sheets_copy_to',
+      'sheets_create_chart',
+      'sheets_add_table',
+      'sheets_add_conditional_formatting',
+    ]) {
+      expect(annotationsFor(name).destructiveHint, name).toBe(false);
+    }
+  });
+
+  it('does not call a write idempotent when repeating it changes more', () => {
+    // A second identical call appends, inserts, creates or deletes again.
+    for (const name of [
+      'sheets_append_values',
+      'sheets_insert_rows',
+      'sheets_insert_sheet',
+      'sheets_create_spreadsheet',
+      'sheets_duplicate_sheet',
+      'sheets_copy_to',
+      'sheets_create_chart',
+      'sheets_add_table',
+      'sheets_add_conditional_formatting',
+      'sheets_delete_rows',
+      'sheets_delete_columns',
+    ]) {
+      expect(annotationsFor(name).idempotentHint, name).toBeUndefined();
+    }
+  });
+
+  it('keeps idempotentHint on writes that land on the same result', () => {
+    for (const name of [
+      'sheets_update_values',
+      'sheets_batch_update_values',
+      'sheets_clear_values',
+      'sheets_format_cells',
+      'sheets_merge_cells',
+      'sheets_update_chart',
+      'sheets_delete_sheet',
+    ]) {
+      expect(annotationsFor(name).idempotentHint, name).toBe(true);
+    }
+  });
+
+  it('classifies only registered tools', () => {
+    const registered = new Set(REGISTERED_TOOL_NAMES);
+    for (const set of [ADDITIVE_TOOLS, NON_IDEMPOTENT_TOOLS]) {
+      expect([...set].filter((n) => !registered.has(n))).toEqual([]);
+      expect([...set].filter((n) => READ_ONLY_TOOLS.has(n))).toEqual([]);
+    }
   });
 
   it('never emits a hint that just restates a spec default', () => {
