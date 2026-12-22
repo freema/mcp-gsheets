@@ -21,7 +21,7 @@ A Model Context Protocol (MCP) server for Google Sheets API integration. Enables
 - **Complete Google Sheets Integration**: Read, write, and manage spreadsheets
 - **Advanced Operations**: Batch operations, formatting, charts, and conditional formatting
 - **Flexible Authentication**: Support for both file-based and JSON string credentials
-- **Production Ready**: Built with TypeScript, comprehensive error handling, and full test coverage
+- **Production Ready**: Built with TypeScript, comprehensive error handling, and a unit test suite
 
 ## Requirements
 
@@ -377,7 +377,7 @@ before destructive operations.
 | `sheets_get_values` | Read cell values from a single range | `spreadsheetId`, `range` (A1 notation), `valueRenderOption` |
 | `sheets_batch_get_values` | Read cell values from multiple ranges in one request | `spreadsheetId`, `ranges` (array of A1 ranges) |
 | `sheets_get_metadata` | Get spreadsheet metadata: title, locale, sheets list with IDs, row/column counts | `spreadsheetId` |
-| `sheets_check_access` | Verify that the service account can access a spreadsheet | `spreadsheetId` |
+| `sheets_check_access` | Verify that the service account can read a spreadsheet and, without changing any cell, whether it can write | `spreadsheetId` |
 
 ### Writing Data
 
@@ -387,10 +387,10 @@ before destructive operations.
 | `sheets_batch_update_values` | Write values to multiple ranges in one request | `spreadsheetId`, `data` (array of `{range, values}`), `valueInputOption` |
 | `sheets_append_values` | Append rows after the last row of an existing table. **Default `insertDataOption` is `OVERWRITE`** — set `INSERT_ROWS` to push existing rows down | `spreadsheetId`, `range`, `values`, `valueInputOption`, `insertDataOption` |
 | `sheets_clear_values` | Clear all values in a range (preserves formatting) | `spreadsheetId`, `range` |
-| `sheets_insert_rows` | Insert blank or pre-filled rows at a specific position | `spreadsheetId`, `range` (anchor), `rows`, `position` (BEFORE/AFTER), `values` |
+| `sheets_insert_rows` | Insert blank or pre-filled rows at a specific position. With `values`, `rows` defaults to the number of value rows | `spreadsheetId`, `range` (anchor), `rows`, `position` (BEFORE/AFTER), `values` |
 | `sheets_delete_columns` | Delete one or more columns using a full-column A1 range | `spreadsheetId`, `range` (e.g. `Sheet1!B:D`) |
 | `sheets_delete_rows` | Delete one or more rows using a full-row A1 range | `spreadsheetId`, `range` (e.g. `Sheet1!2:4`) |
-| `sheets_insert_link` | Insert a hyperlink formula into a cell | `spreadsheetId`, `range`, `url`, `label` |
+| `sheets_insert_link` | Insert a hyperlink formula into a cell | `spreadsheetId`, `range`, `url`, `text` |
 | `sheets_insert_date` | Insert a date/datetime value formatted correctly into a cell | `spreadsheetId`, `range`, `date`, `format` |
 
 ### Sheet Management
@@ -402,19 +402,19 @@ before destructive operations.
 | `sheets_delete_sheet` | Remove a sheet tab by its numeric sheet ID | `spreadsheetId`, `sheetId` |
 | `sheets_duplicate_sheet` | Copy a sheet within the same spreadsheet | `spreadsheetId`, `sheetId`, `newSheetName`, `insertSheetIndex` |
 | `sheets_copy_to` | Copy a sheet to a different spreadsheet | `spreadsheetId`, `sheetId`, `destinationSpreadsheetId` |
-| `sheets_update_sheet_properties` | Rename a sheet, change tab colour, toggle grid lines, etc. | `spreadsheetId`, `sheetId`, `properties` |
+| `sheets_update_sheet_properties` | Rename a sheet, change tab colour, toggle grid lines, etc. | `spreadsheetId`, `sheetId`, `title`, `gridProperties`, `tabColor` |
 | `sheets_batch_delete_sheets` | Delete multiple sheet tabs in one request | `spreadsheetId`, `sheetIds` (array) |
 
 ### Cell Formatting
 
 | Tool | Description | Key Parameters |
 |------|-------------|----------------|
-| `sheets_format_cells` | Apply background colour, font style, alignment and number format to a range | `spreadsheetId`, `range`, `format` |
-| `sheets_batch_format_cells` | Apply different formats to multiple ranges in one request | `spreadsheetId`, `requests` (array of `{range, format}`) |
+| `sheets_format_cells` | Apply background colour, font style, alignment and number format to a range. Only the properties you set are changed | `spreadsheetId`, `range`, `format` |
+| `sheets_batch_format_cells` | Apply different formats to multiple ranges in one request | `spreadsheetId`, `formatRequests` (array of `{range, format}`) |
 | `sheets_update_borders` | Set or remove borders on a range (style, width, colour per side) | `spreadsheetId`, `range`, `borders` |
 | `sheets_merge_cells` | Merge a range of cells | `spreadsheetId`, `range`, `mergeType` (MERGE_ALL / MERGE_COLUMNS / MERGE_ROWS) |
 | `sheets_unmerge_cells` | Unmerge previously merged cells in a range | `spreadsheetId`, `range` |
-| `sheets_add_conditional_formatting` | Add a conditional formatting rule (gradient or boolean) to a range | `spreadsheetId`, `range`, `rule` |
+| `sheets_add_conditional_formatting` | Add conditional formatting rules (gradient or boolean) | `spreadsheetId`, `rules` (array, each with its own ranges) |
 
 ### Native Tables
 
@@ -429,8 +429,8 @@ before destructive operations.
 
 | Tool | Description | Key Parameters |
 |------|-------------|----------------|
-| `sheets_create_chart` | Create a bar, line, pie, column or other chart on a sheet | `spreadsheetId`, `sheetId`, `chartSpec`, `position` |
-| `sheets_update_chart` | Modify an existing chart's spec or position | `spreadsheetId`, `chartId`, `chartSpec`, `position` |
+| `sheets_create_chart` | Create a COLUMN, BAR, LINE, AREA, PIE, SCATTER or COMBO chart on a sheet | `spreadsheetId`, `position`, `chartType`, `series` (array of `{sourceRange}`), `domainRange`, `title` |
+| `sheets_update_chart` | Modify an existing chart's type, title, series or position | `spreadsheetId`, `chartId`, `chartType`, `series`, `title`, `position` |
 | `sheets_delete_chart` | Remove a chart from a spreadsheet | `spreadsheetId`, `chartId` |
 
 ### Read / Snapshot Tools
@@ -446,6 +446,8 @@ before destructive operations.
 | `sheets_get_full_sheet_snapshot` | Master one-shot tool — returns all structural and formatting metadata (merges, dimensions, conditional formatting, and optionally cell formatting) in a single API call. Supports `fields` filter and `compactMode` to limit response size | `spreadsheetId`, `sheetName`, `includeFormattingRange`, `fields`, `compactMode` |
 | `sheets_get_basic_filter` | Read the Basic Filter (AutoFilter) configuration for a sheet, including filtered range, sort specs, and per-column filter criteria (hidden values, conditions, colour filters) | `spreadsheetId`, `sheetName` |
 | `sheets_get_data_validation` | Read data validation rules (checkboxes, dropdowns, custom formulas) from a sheet or range. Returns compact run-length-encoded list of unique rules grouped by cell ranges | `spreadsheetId`, `sheetName`, `range` |
+| `sheets_get_border_map` | Read the borders of a range as a compact map of which cell edges carry a border, optionally with style and colour | `spreadsheetId`, `range`, `includeStyle` |
+| `sheets_compare_ranges` | Compare the formatting of two ranges of the same size and return only the cells that differ | `spreadsheetId`, `rangeA`, `rangeB`, `fields`, `useEffectiveFormat` |
 
 ## 🔧 Code Quality
 
