@@ -41,6 +41,8 @@ export function handleError(error: any): ToolResponse {
         text: `Error: ${fullMessage}`,
       },
     ],
+    // Without this flag a client sees the failure as a successful result.
+    isError: true,
   };
 }
 

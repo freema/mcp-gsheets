@@ -506,9 +506,25 @@ export function validateInsertRowsInput(input: any): any {
   validateSpreadsheetIdField(input.spreadsheetId);
   validateRangeField(input.range);
 
-  const rows = input.rows ?? 1;
+  if (input.values) {
+    if (!Array.isArray(input.values) || !input.values.every((row: any) => Array.isArray(row))) {
+      throw new Error('Values must be a 2D array');
+    }
+  }
+  const valueRowCount: number = input.values?.length ?? 0;
+
+  // Values are written into the inserted rows, so by default insert exactly as
+  // many rows as there are value rows. A default of 1 would let the write run
+  // past the new row and overwrite the rows below it.
+  const rows = input.rows ?? (valueRowCount > 0 ? valueRowCount : 1);
   if (typeof rows !== 'number' || rows <= 0) {
     throw new Error('Rows must be a positive number');
+  }
+  if (valueRowCount > rows) {
+    throw new Error(
+      `values has ${valueRowCount} rows but rows is ${rows}; writing them would overwrite existing rows. ` +
+        'Omit rows to insert one row per value row, or raise it.'
+    );
   }
 
   const position = input.position ?? 'BEFORE';
@@ -518,12 +534,6 @@ export function validateInsertRowsInput(input: any): any {
 
   const inheritFromBefore = input.inheritFromBefore ?? false;
   const valueInputOption = input.valueInputOption ?? 'USER_ENTERED';
-
-  if (input.values) {
-    if (!Array.isArray(input.values) || !input.values.every((row: any) => Array.isArray(row))) {
-      throw new Error('Values must be a 2D array');
-    }
-  }
 
   return {
     spreadsheetId: input.spreadsheetId,

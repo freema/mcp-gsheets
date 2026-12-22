@@ -18,6 +18,8 @@ export interface ToolResponse {
     text?: string;
     resource?: any;
   }>;
+  /** Set on failures so MCP clients can tell an error from a result. */
+  isError?: boolean;
 }
 
 export interface GetValuesInput

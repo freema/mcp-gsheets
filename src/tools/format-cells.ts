@@ -1,6 +1,5 @@
 import { Tool } from '@modelcontextprotocol/sdk/types.js';
 import { z } from 'zod';
-import { sheets_v4 } from 'googleapis';
 import { getAuthenticatedClient } from '../utils/google-auth.js';
 import { handleError } from '../utils/error-handler.js';
 import { formatToolResponse } from '../utils/formatters.js';
@@ -8,6 +7,7 @@ import { FormatCellsInput, ToolResponse } from '../types/tools.js';
 import { parseRange, getSheetId, extractSheetName } from '../utils/range-helpers.js';
 import { parseJsonInput } from '../utils/json-parser.js';
 import { toInputSchema } from '../utils/tool-schema.js';
+import { buildCellFormatUpdate } from '../utils/cell-format.js';
 
 // Schema definitions
 const colorSchema = z
@@ -91,61 +91,7 @@ export async function formatCellsHandler(input: any): Promise<ToolResponse> {
     // Parse range to GridRange
     const gridRange = parseRange(cleanRange, sheetId);
 
-    // Build the cell format
-    const cellFormat: sheets_v4.Schema$CellFormat = {};
-
-    if (validatedInput.format.backgroundColor) {
-      cellFormat.backgroundColor = validatedInput.format.backgroundColor;
-    }
-
-    if (validatedInput.format.textFormat) {
-      const textFormat: any = {};
-      if (validatedInput.format.textFormat.foregroundColor !== undefined) {
-        textFormat.foregroundColor = validatedInput.format.textFormat.foregroundColor;
-      }
-      if (validatedInput.format.textFormat.fontFamily !== undefined) {
-        textFormat.fontFamily = validatedInput.format.textFormat.fontFamily;
-      }
-      if (validatedInput.format.textFormat.fontSize !== undefined) {
-        textFormat.fontSize = validatedInput.format.textFormat.fontSize;
-      }
-      if (validatedInput.format.textFormat.bold !== undefined) {
-        textFormat.bold = validatedInput.format.textFormat.bold;
-      }
-      if (validatedInput.format.textFormat.italic !== undefined) {
-        textFormat.italic = validatedInput.format.textFormat.italic;
-      }
-      if (validatedInput.format.textFormat.strikethrough !== undefined) {
-        textFormat.strikethrough = validatedInput.format.textFormat.strikethrough;
-      }
-      if (validatedInput.format.textFormat.underline !== undefined) {
-        textFormat.underline = validatedInput.format.textFormat.underline;
-      }
-      cellFormat.textFormat = textFormat;
-    }
-
-    if (validatedInput.format.horizontalAlignment) {
-      cellFormat.horizontalAlignment = validatedInput.format.horizontalAlignment;
-    }
-
-    if (validatedInput.format.verticalAlignment) {
-      cellFormat.verticalAlignment = validatedInput.format.verticalAlignment;
-    }
-
-    if (validatedInput.format.wrapStrategy) {
-      cellFormat.wrapStrategy = validatedInput.format.wrapStrategy;
-    }
-
-    if (validatedInput.format.numberFormat) {
-      cellFormat.numberFormat = {
-        type: validatedInput.format.numberFormat.type,
-        pattern: validatedInput.format.numberFormat.pattern ?? null,
-      };
-    }
-
-    if (validatedInput.format.padding) {
-      cellFormat.padding = validatedInput.format.padding;
-    }
+    const { cellFormat, fields } = buildCellFormatUpdate(validatedInput.format);
 
     // Execute the format update
     const response = await sheets.spreadsheets.batchUpdate({
@@ -158,7 +104,7 @@ export async function formatCellsHandler(input: any): Promise<ToolResponse> {
               cell: {
                 userEnteredFormat: cellFormat,
               },
-              fields: 'userEnteredFormat',
+              fields,
             },
           },
         ],

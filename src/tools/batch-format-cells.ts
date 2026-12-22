@@ -7,6 +7,7 @@ import { formatToolResponse } from '../utils/formatters.js';
 import { parseRange, getSheetId, extractSheetName } from '../utils/range-helpers.js';
 import { parseJsonInput } from '../utils/json-parser.js';
 import { ToolResponse } from '../types/tools.js';
+import { buildCellFormatUpdate } from '../utils/cell-format.js';
 
 export const batchFormatCellsTool: Tool = {
   name: 'sheets_batch_format_cells',
@@ -65,64 +66,7 @@ export async function handleBatchFormatCells(input: any): Promise<ToolResponse> 
       // Parse range to GridRange
       const gridRange = parseRange(cleanRange, sheetId);
 
-      // Build the cell format
-      const cellFormat: sheets_v4.Schema$CellFormat = {};
-
-      if (formatRequest.format.backgroundColor) {
-        cellFormat.backgroundColor = formatRequest.format.backgroundColor;
-      }
-
-      if (formatRequest.format.textFormat) {
-        const textFormat: any = {};
-        const tf = formatRequest.format.textFormat;
-
-        if (tf.foregroundColor !== undefined) {
-          textFormat.foregroundColor = tf.foregroundColor;
-        }
-        if (tf.fontFamily !== undefined) {
-          textFormat.fontFamily = tf.fontFamily;
-        }
-        if (tf.fontSize !== undefined) {
-          textFormat.fontSize = tf.fontSize;
-        }
-        if (tf.bold !== undefined) {
-          textFormat.bold = tf.bold;
-        }
-        if (tf.italic !== undefined) {
-          textFormat.italic = tf.italic;
-        }
-        if (tf.strikethrough !== undefined) {
-          textFormat.strikethrough = tf.strikethrough;
-        }
-        if (tf.underline !== undefined) {
-          textFormat.underline = tf.underline;
-        }
-
-        cellFormat.textFormat = textFormat;
-      }
-
-      if (formatRequest.format.horizontalAlignment) {
-        cellFormat.horizontalAlignment = formatRequest.format.horizontalAlignment;
-      }
-
-      if (formatRequest.format.verticalAlignment) {
-        cellFormat.verticalAlignment = formatRequest.format.verticalAlignment;
-      }
-
-      if (formatRequest.format.wrapStrategy) {
-        cellFormat.wrapStrategy = formatRequest.format.wrapStrategy;
-      }
-
-      if (formatRequest.format.numberFormat) {
-        cellFormat.numberFormat = {
-          type: formatRequest.format.numberFormat.type,
-          pattern: formatRequest.format.numberFormat.pattern ?? null,
-        };
-      }
-
-      if (formatRequest.format.padding) {
-        cellFormat.padding = formatRequest.format.padding;
-      }
+      const { cellFormat, fields } = buildCellFormatUpdate(formatRequest.format);
 
       // Add the repeat cell request
       requests.push({
@@ -131,7 +75,7 @@ export async function handleBatchFormatCells(input: any): Promise<ToolResponse> 
           cell: {
             userEnteredFormat: cellFormat,
           },
-          fields: 'userEnteredFormat',
+          fields,
         },
       });
     }

@@ -21,7 +21,8 @@ export const insertRowsTool: Tool = {
       },
       rows: {
         type: 'number',
-        description: 'Number of rows to insert (default: 1)',
+        description:
+          'Number of rows to insert (default: the number of rows in values, or 1 without values). Must not be smaller than the number of rows in values.',
       },
       position: {
         type: 'string',
