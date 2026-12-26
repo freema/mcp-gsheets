@@ -82,14 +82,6 @@ tasks:
     cmds:
       - npm run inspector:dev
 
-  release:
-    desc: Prepare for release (clean, install, build, check)
-    cmds:
-      - task: clean
-      - task: install
-      - task: check
-      - task: build
-
   watch:
     desc: Watch for file changes and rebuild
     cmds:
@@ -130,12 +122,3 @@ tasks:
     desc: Run tests with UI
     cmds:
       - npm run test:ui
-
-  ci:
-    desc: Run CI pipeline (clean, install, check, test, build)
-    cmds:
-      - task: clean
-      - task: install
-      - task: check
-      - task: test:coverage
-      - task: build
