@@ -36,6 +36,7 @@ import {
   ToolsetConfigError,
   TOOLSETS,
 } from './config/toolsets.js';
+import { authorizeToolCall } from './config/access-control.js';
 
 // Import all tools
 import * as tools from './tools/index.js';
@@ -186,6 +187,8 @@ async function main() {
     .filter((tool) => allowed.has(tool.name))
     .map((tool) => ({ ...tool, annotations: annotationsFor(tool.name) }));
 
+  console.error('Access control: 1 write spreadsheet (values only) + 2 read-only spreadsheets');
+
   if (enabled.length < Object.keys(TOOLSETS).length || readOnly) {
     console.error(
       `Toolsets: ${enabled.join(', ')}${readOnly ? ' (read-only)' : ''} — ` +
@@ -232,6 +235,16 @@ async function main() {
     const handler = toolHandlers.get(name);
     if (!handler) {
       throw new Error(`Unknown tool: ${name}`);
+    }
+
+    // Hardcoded allowlist gate (see src/config/access-control.ts). Runs
+    // before dispatch, so a denied call never reaches a handler or the
+    // Sheets API. tools/list still shows every tool; the policy is
+    // per-spreadsheet, which a static tool list cannot express.
+    const access = authorizeToolCall(name, args);
+    if (!access.allowed) {
+      console.error(`Denied tool ${name}: ${access.reason}`);
+      throw new Error(access.reason);
     }
 
     try {

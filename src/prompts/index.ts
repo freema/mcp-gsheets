@@ -1,4 +1,5 @@
 import { Prompt, GetPromptResult } from '@modelcontextprotocol/sdk/types.js';
+import { authorizeSpreadsheetAccessForRead } from '../config/access-control.js';
 
 /**
  * Prompt: Create Table
@@ -273,6 +274,16 @@ export function handleGetPrompt(
     throw new Error(
       `Unknown prompt: ${name}. Available prompts: ${allPrompts.map((p) => p.name).join(', ')}`
     );
+  }
+
+  // Prompts are advisory (no API call), but do not generate instructions
+  // targeting a spreadsheet outside the hardcoded allowlist.
+  const spreadsheetId = args?.spreadsheetId;
+  if (typeof spreadsheetId === 'string' && spreadsheetId.length > 0) {
+    const access = authorizeSpreadsheetAccessForRead(spreadsheetId);
+    if (!access.allowed) {
+      throw new Error(access.reason);
+    }
   }
 
   return handler(args || {});

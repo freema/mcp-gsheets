@@ -4,6 +4,7 @@ import { handleError } from '../utils/error-handler.js';
 import { z } from 'zod';
 import { createJsonResponse } from '../utils/response-helpers.js';
 import { ToolResponse } from '../types/tools.js';
+import { accessLevelForSpreadsheetId } from '../config/access-control.js';
 
 const CheckAccessSchema = z.object({
   spreadsheetId: z.string().describe('The ID of the spreadsheet to check access for'),
@@ -78,7 +79,13 @@ export async function handleCheckAccess(input: any): Promise<ToolResponse> {
       });
 
       permissions.canRead = true;
-      permissions.canWrite = await probeWriteAccess(sheets, spreadsheetId);
+      // In the locked build, read-only allowlisted documents report
+      // canWrite: false from policy, without probing — a probe would only
+      // report the Drive ACL, which may be broader than the MCP policy.
+      const isReadOnlyByPolicy = accessLevelForSpreadsheetId(spreadsheetId) === 'read-only';
+      permissions.canWrite = isReadOnlyByPolicy
+        ? false
+        : await probeWriteAccess(sheets, spreadsheetId);
 
       return createJsonResponse({
         spreadsheetId,
@@ -89,7 +96,9 @@ export async function handleCheckAccess(input: any): Promise<ToolResponse> {
             sheetId: sheet.properties?.sheetId,
             title: sheet.properties?.title,
           })) || [],
-        recommendation: writeRecommendation(permissions.canWrite),
+        recommendation: isReadOnlyByPolicy
+          ? 'This spreadsheet is read-only in the locked MCP configuration. Value writes are only permitted on the designated write spreadsheet.'
+          : writeRecommendation(permissions.canWrite),
       });
     } catch (error: any) {
       if (error.code === 404) {

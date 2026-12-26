@@ -23,6 +23,37 @@ A Model Context Protocol (MCP) server for Google Sheets API integration. Enables
 - **Flexible Authentication**: Support for both file-based and JSON string credentials
 - **Production Ready**: Built with TypeScript, comprehensive error handling, and a unit test suite
 
+## 🔒 Locked fork — hardcoded access control
+
+This fork is locked down by `src/config/access-control.ts`, enforced centrally in `src/index.ts` before any tool dispatch (plus the resource and prompt handlers). All 44 tools are still listed, but calls are gated per spreadsheet:
+
+| Spreadsheet | Access |
+|---|---|
+| `1QU46m3yZkd_6U6L6ivhoFhcZ2EdjRjsB1ntQnrTUqz8` | Read, plus **value writes only** (`sheets_update_values`, `sheets_batch_update_values`, `sheets_append_values`, `sheets_clear_values`, `sheets_insert_link`, `sheets_insert_date`) |
+| `1icgOk0HyMiqZSuwi-4YaPw2PZfj-kRrc-fZN23fkIrI` | **Read-only** |
+| `1_r8FOkSOegIvdmcZL1JiTR9_UIKdMjZ5gi3ehUY0eUA` | **Read-only** |
+
+Every tab in an allowlisted document is in scope (Google applies scopes per file, never per tab; `gid` is ignored). Formatting, charts, tables, row/column/sheet structure changes, `sheets_create_spreadsheet` and `sheets_copy_to` are denied on **all** documents. Any other spreadsheet ID is denied before any API call. The IDs are hardcoded — there is no environment override; widening access requires a code change.
+
+**Do not use `npx mcp-gsheets@latest`** — that installs the unpatched upstream. Use the local build:
+
+```json
+{
+  "mcpServers": {
+    "gsheets": {
+      "command": "node",
+      "args": ["/absolute/path/to/mcp-gsheets/dist/index.js"],
+      "env": {
+        "GOOGLE_PROJECT_ID": "local-ai-agents-518916",
+        "GOOGLE_APPLICATION_CREDENTIALS": "/Users/ongda/.config/mcp-gsheets/service-account.json"
+      }
+    }
+  }
+}
+```
+
+Upstream hardening (service account `local-ai-gsheet-agent@local-ai-agents-518916.iam.gserviceaccount.com`): share the write spreadsheet as **Editor** and both read spreadsheets as **Viewer**; grant the service account no project IAM roles; enable only the Google Sheets API. The key file itself carries no scope/file restrictions — those come from the scope requested in code, Drive sharing, and IAM — and it must stay outside the repo (`~/.config/mcp-gsheets/service-account.json`, mode `600`).
+
 ## Requirements
 
 - [Node.js](https://nodejs.org/) v22 or higher

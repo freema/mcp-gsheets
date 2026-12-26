@@ -1,8 +1,12 @@
 {
   "mcpServers": {
     "gsheets": {
-      "command": "npx",
-      "args": ["-y", "mcp-gsheets@latest"]
+      "command": "node",
+      "args": ["/Users/ongda/Projects/mcps/mcp-gsheets/dist/index.js"],
+      "env": {
+        "GOOGLE_PROJECT_ID": "local-ai-agents-518916",
+        "GOOGLE_APPLICATION_CREDENTIALS": "/Users/ongda/.config/mcp-gsheets/service-account.json"
+      }
     }
   }
 }

@@ -10,8 +10,11 @@ build/
 .env.local
 .env.*.local
 
-# Google credentials
+# Google credentials — service-account key files must never be committed.
+# The key lives outside the repo (see README "Locked fork" section).
 ssh/
+local-ai-agents-518916-*.json
+*service-account*.json
 
 # IDE
 .vscode/

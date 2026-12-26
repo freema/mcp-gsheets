@@ -2,6 +2,7 @@ import { sheets_v4 } from 'googleapis';
 import { ReadResourceResult } from '@modelcontextprotocol/sdk/types.js';
 import { getAuthenticatedClient } from '../utils/google-auth.js';
 import { handleError } from '../utils/error-handler.js';
+import { authorizeSpreadsheetAccessForRead } from '../config/access-control.js';
 
 export interface ParsedResourceUri {
   type: 'info' | 'sheets' | 'sheet-data';
@@ -212,6 +213,12 @@ export async function handleResourceRead(uri: string): Promise<ReadResourceResul
     throw new Error(
       `Invalid resource URI: ${uri}. Expected format: spreadsheet://{spreadsheetId}/info, spreadsheet://{spreadsheetId}/sheets, or spreadsheet://{spreadsheetId}/sheet/{sheetName}`
     );
+  }
+
+  // All resource templates are reads, but still allowlist-gated.
+  const access = authorizeSpreadsheetAccessForRead(parsed.spreadsheetId);
+  if (!access.allowed) {
+    throw new Error(access.reason);
   }
 
   switch (parsed.type) {

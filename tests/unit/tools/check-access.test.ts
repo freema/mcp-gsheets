@@ -2,6 +2,10 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { handleCheckAccess } from '../../../src/tools/check-access';
 import * as googleAuth from '../../../src/utils/google-auth';
 import { createFakeSheets } from '../../helpers/fake-sheets';
+import {
+  WRITE_SPREADSHEET_ID,
+  READ_ONLY_SPREADSHEET_IDS,
+} from '../../../src/config/access-control.js';
 
 vi.mock('../../../src/utils/google-auth');
 
@@ -57,6 +61,24 @@ describe('sheets_check_access', () => {
     fake.spreadsheets.values.batchUpdate.mockRejectedValue({ code: 400 });
     const body = parse(await handleCheckAccess({ spreadsheetId: 'sid' }));
     expect(body.permissions.canWrite).toBeNull();
+  });
+
+  it('reports read-only for a read-only allowlisted spreadsheet without probing', async () => {
+    // Policy, not the Drive ACL, decides: no write probe is sent.
+    fake.spreadsheets.values.batchUpdate.mockRejectedValue({ code: 403 });
+    const body = parse(await handleCheckAccess({ spreadsheetId: READ_ONLY_SPREADSHEET_IDS[0] }));
+
+    expect(body.permissions.canRead).toBe(true);
+    expect(body.permissions.canWrite).toBe(false);
+    expect(body.recommendation).toContain('read-only in the locked MCP configuration');
+    expect(fake.spreadsheets.values.batchUpdate).not.toHaveBeenCalled();
+  });
+
+  it('probes write access on the designated write spreadsheet', async () => {
+    const body = parse(await handleCheckAccess({ spreadsheetId: WRITE_SPREADSHEET_ID }));
+
+    expect(body.permissions.canWrite).toBe(true);
+    expect(fake.spreadsheets.values.batchUpdate).toHaveBeenCalled();
   });
 
   it('flags an unreadable spreadsheet as an error result', async () => {
