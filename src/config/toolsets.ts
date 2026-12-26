@@ -1,7 +1,7 @@
 /**
  * Toolset filtering.
  *
- * All 44 tools together serialise to ~39 KB of `tools/list`, roughly 9,900
+ * All 42 tools together serialise to ~37 KB of `tools/list`, roughly 9,400
  * tokens of context in every session — before the model has done anything.
  * Most users need a fraction of that: reading and writing values, maybe sheet
  * management. `GSHEETS_TOOLSETS` lets them pay only for what they use
@@ -39,14 +39,12 @@ export const TOOLSETS: Record<ToolsetName, readonly string[]> = {
     'sheets_batch_update_values',
     'sheets_append_values',
     'sheets_clear_values',
-    'sheets_create_spreadsheet',
   ],
   /** Sheet lifecycle and row/column structure. */
   sheets: [
     'sheets_insert_sheet',
     'sheets_delete_sheet',
     'sheets_duplicate_sheet',
-    'sheets_copy_to',
     'sheets_update_sheet_properties',
     'sheets_batch_delete_sheets',
     'sheets_insert_rows',
@@ -110,9 +108,7 @@ export const ADDITIVE_TOOLS: ReadonlySet<string> = new Set([
   'sheets_append_values',
   'sheets_insert_rows',
   'sheets_insert_sheet',
-  'sheets_create_spreadsheet',
   'sheets_duplicate_sheet',
-  'sheets_copy_to',
   'sheets_create_chart',
   'sheets_add_table',
   'sheets_add_conditional_formatting',
@@ -200,7 +196,7 @@ export interface ToolAnnotations {
  *
  * Only hints that differ from the spec defaults are emitted. Annotations ride
  * along in every `tools/list`, and spelling out `openWorldHint: true` on all
- * 44 tools costs real context to say nothing. Spec defaults are
+ * 42 tools costs real context to say nothing. Spec defaults are
  * `readOnlyHint: false`, `destructiveHint: true`, `idempotentHint: false`,
  * `openWorldHint: true` — the last is correct for every tool here, since they
  * all talk to the Google Sheets API.

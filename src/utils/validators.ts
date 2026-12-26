@@ -5,12 +5,10 @@ import {
   ClearValuesInput,
   BatchGetValuesInput,
   BatchUpdateValuesInput,
-  CreateSpreadsheetInput,
   InsertSheetInput,
   DeleteSheetInput,
   DuplicateSheetInput,
   UpdateSheetPropertiesInput,
-  CopyToInput,
   FormatCellsInput,
   UpdateBordersInput,
   MergeCellsInput,
@@ -191,15 +189,6 @@ export function validateBatchUpdateValuesInput(input: any): BatchUpdateValuesInp
   };
 }
 
-export function validateCreateSpreadsheetInput(input: any): CreateSpreadsheetInput {
-  validateRequiredString(input.title, 'title');
-
-  return {
-    title: input.title,
-    sheets: input.sheets,
-  };
-}
-
 export function validateInsertSheetInput(input: any): InsertSheetInput {
   validateSpreadsheetIdField(input.spreadsheetId);
   validateRequiredString(input.title, 'title');
@@ -229,13 +218,6 @@ export function validateUpdateSheetPropertiesInput(input: any): UpdateSheetPrope
     tabColor: input.tabColor,
   };
 }
-
-export const validateCopyToInput = createSheetValidator<CopyToInput>((input) => {
-  validateRequiredString(input.destinationSpreadsheetId, 'destinationSpreadsheetId');
-  if (!validateSpreadsheetId(input.destinationSpreadsheetId)) {
-    throw new Error('Invalid destination spreadsheet ID format');
-  }
-});
 
 export const validateFormatCellsInput = createRangeValidator<FormatCellsInput>((input) =>
   validateRequiredObject(input.format, 'format')

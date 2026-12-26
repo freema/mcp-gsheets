@@ -13,6 +13,11 @@ build/
 # Google credentials
 ssh/
 
+# Downloaded service account keys (keep out of git)
+local-ai-agents-*.json
+*service-account*.json
+*sa-key*.json
+
 # IDE
 .vscode/
 .idea/

@@ -49,15 +49,6 @@ export interface BatchUpdateValuesInput extends ValueInputRequestFields {
   }>;
 }
 
-export interface CreateSpreadsheetInput {
-  title: string;
-  sheets?: Array<{
-    title?: string;
-    rowCount?: number;
-    columnCount?: number;
-  }>;
-}
-
 export interface InsertSheetInput {
   spreadsheetId: string;
   title: string;
@@ -82,12 +73,6 @@ export interface UpdateSheetPropertiesInput extends SheetRequestFields {
   title?: string;
   gridProperties?: GridProperties;
   tabColor?: TabColor;
-}
-
-export interface CopyToInput {
-  spreadsheetId: string;
-  sheetId: number;
-  destinationSpreadsheetId: string;
 }
 
 // Re-export Color from common for backward compatibility

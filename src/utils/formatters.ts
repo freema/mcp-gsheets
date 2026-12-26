@@ -83,17 +83,6 @@ export function formatClearResponse(clearedRange: string): ToolResponse {
   };
 }
 
-export function formatSpreadsheetCreatedResponse(spreadsheet: any): ToolResponse {
-  return formatSuccessResponse(
-    {
-      spreadsheetId: spreadsheet.spreadsheetId,
-      spreadsheetUrl: spreadsheet.spreadsheetUrl,
-      title: spreadsheet.properties ? spreadsheet.properties.title : undefined,
-    },
-    'Spreadsheet created successfully'
-  );
-}
-
 export function formatSheetOperationResponse(operation: string, details?: any): ToolResponse {
   const message = `${operation} completed successfully`;
   return details ? createJsonResponse(details, message) : createTextResponse(message);

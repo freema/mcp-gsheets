@@ -7,7 +7,6 @@ import {
   formatUpdateResponse,
   formatAppendResponse,
   formatClearResponse,
-  formatSpreadsheetCreatedResponse,
   formatSheetOperationResponse,
   formatToolResponse,
 } from '../../../src/utils/formatters';
@@ -333,37 +332,6 @@ describe('formatClearResponse', () => {
   it('should handle complex range', () => {
     const result = formatClearResponse("'My Sheet'!A:Z");
     expect(result.content[0].text).toBe("Successfully cleared range: 'My Sheet'!A:Z");
-  });
-});
-
-describe('formatSpreadsheetCreatedResponse', () => {
-  it('should format with all properties', () => {
-    const spreadsheet = {
-      spreadsheetId: 'new-id-123',
-      spreadsheetUrl: 'https://docs.google.com/spreadsheets/d/new-id-123/edit',
-      properties: {
-        title: 'New Spreadsheet',
-      },
-    };
-    
-    const result = formatSpreadsheetCreatedResponse(spreadsheet);
-    expect(result.content[0].text).toContain('Spreadsheet created successfully');
-    
-    const parsed = JSON.parse(result.content[0].text!.split('\n\n')[1]);
-    expect(parsed.spreadsheetId).toBe('new-id-123');
-    expect(parsed.spreadsheetUrl).toBe('https://docs.google.com/spreadsheets/d/new-id-123/edit');
-    expect(parsed.title).toBe('New Spreadsheet');
-  });
-
-  it('should handle missing properties', () => {
-    const spreadsheet = {
-      spreadsheetId: 'new-id-123',
-      spreadsheetUrl: 'https://docs.google.com/spreadsheets/d/new-id-123/edit',
-    };
-    
-    const result = formatSpreadsheetCreatedResponse(spreadsheet);
-    const parsed = JSON.parse(result.content[0].text!.split('\n\n')[1]);
-    expect(parsed.title).toBeUndefined();
   });
 });
 

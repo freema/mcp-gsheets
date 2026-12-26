@@ -8,12 +8,10 @@ import {
   validateClearValuesInput,
   validateBatchGetValuesInput,
   validateBatchUpdateValuesInput,
-  validateCreateSpreadsheetInput,
   validateInsertSheetInput,
   validateDeleteSheetInput,
   validateDuplicateSheetInput,
   validateUpdateSheetPropertiesInput,
-  validateCopyToInput,
   validateFormatCellsInput,
   validateUpdateBordersInput,
   validateMergeCellsInput,
@@ -397,26 +395,6 @@ describe('validateBatchUpdateValuesInput', () => {
   });
 });
 
-describe('validateCreateSpreadsheetInput', () => {
-  it('should validate correct input with sheets', () => {
-    const result = validateCreateSpreadsheetInput(testInputs.createSpreadsheet.valid);
-    expect(result).toEqual(testInputs.createSpreadsheet.valid);
-  });
-
-  it('should validate minimal input', () => {
-    const result = validateCreateSpreadsheetInput(testInputs.createSpreadsheet.minimal);
-    expect(result.title).toBe('Simple Test');
-    expect(result.sheets).toBeUndefined();
-  });
-
-  it('should throw error for missing title', () => {
-    expect(() => validateCreateSpreadsheetInput({})).toThrow('title is required');
-    expect(() => validateCreateSpreadsheetInput({ title: null })).toThrow('title is required');
-    expect(() => validateCreateSpreadsheetInput({ title: 123 })).toThrow('title is required and must be a string');
-  });
-
-});
-
 describe('validateInsertSheetInput', () => {
   it('should validate correct input with all fields', () => {
     const input = {
@@ -529,33 +507,6 @@ describe('validateUpdateSheetPropertiesInput', () => {
     expect(() => validateUpdateSheetPropertiesInput({
       spreadsheetId: '1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OgvE2upms',
     })).toThrow('sheetId is required');
-  });
-});
-
-describe('validateCopyToInput', () => {
-  it('should validate correct input', () => {
-    const input = {
-      spreadsheetId: '1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OgvE2upms',
-      sheetId: 123,
-      destinationSpreadsheetId: '1a2B3c4D5e6F7g8H9i0J1k2L3m4N5o6P7q8R9s0T1u2V',
-    };
-    const result = validateCopyToInput(input);
-    expect(result).toEqual(input);
-  });
-
-  it('should throw error for missing destinationSpreadsheetId', () => {
-    expect(() => validateCopyToInput({
-      spreadsheetId: '1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OgvE2upms',
-      sheetId: 123,
-    })).toThrow('destinationSpreadsheetId is required');
-  });
-
-  it('should throw error for invalid destination spreadsheet ID', () => {
-    expect(() => validateCopyToInput({
-      spreadsheetId: '1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OgvE2upms',
-      sheetId: 123,
-      destinationSpreadsheetId: 'invalid id!',
-    })).toThrow('Invalid destination spreadsheet ID format');
   });
 });
 

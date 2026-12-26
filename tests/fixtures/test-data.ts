@@ -130,25 +130,6 @@ export const testInputs = {
       ranges: ['A1'],
     },
   },
-  createSpreadsheet: {
-    valid: {
-      title: 'Test Spreadsheet',
-      sheets: [
-        {
-          properties: {
-            title: 'Sheet1',
-            gridProperties: {
-              rowCount: 100,
-              columnCount: 26,
-            },
-          },
-        },
-      ],
-    },
-    minimal: {
-      title: 'Simple Test',
-    },
-  },
 };
 
 export const testErrors = {

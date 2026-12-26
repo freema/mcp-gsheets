@@ -314,7 +314,7 @@ npm run dev  # Watch mode with auto-reload
 
 ## 🎚️ Reducing context cost with toolsets
 
-All 44 tools together cost about **9,900 tokens of context in every session**,
+All 42 tools together cost about **9,400 tokens of context in every session**,
 before the model does anything. Most workflows need a fraction of that.
 `GSHEETS_TOOLSETS` limits which tools the server exposes:
 
@@ -336,8 +336,8 @@ before the model does anything. Most workflows need a fraction of that.
 
 | Toolset | Tools | What it covers |
 |---|---|---|
-| `core` | 11 | Read/write values, metadata, sheet structure, create spreadsheet |
-| `sheets` | 9 | Sheet lifecycle, rows and columns |
+| `core` | 10 | Read/write values, metadata, sheet structure |
+| `sheets` | 8 | Sheet lifecycle, rows and columns |
 | `formatting` | 15 | Colours, borders, merges, conditional rules, links, dates |
 | `charts` | 3 | Create, update, delete charts |
 | `tables` | 4 | Native tables |
@@ -347,9 +347,9 @@ Measured `tools/list` cost:
 
 | Configuration | Tools | ≈ Tokens |
 |---|---|---|
-| _unset_ (default, all toolsets) | 44 | 9,875 |
-| `GSHEETS_TOOLSETS=core` | 11 | 1,986 |
-| `GSHEETS_TOOLSETS=core,sheets` | 20 | 3,548 |
+| _unset_ (default, all toolsets) | 42 | 9,400 |
+| `GSHEETS_TOOLSETS=core` | 10 | 1,900 |
+| `GSHEETS_TOOLSETS=core,sheets` | 18 | 3,400 |
 | `GSHEETS_READ_ONLY=true` | 16 | 3,599 |
 | `GSHEETS_TOOLSETS=core` + read-only | 6 | 912 |
 
@@ -367,6 +367,41 @@ Notes:
 All tools also carry MCP annotations (`readOnlyHint`, `destructiveHint`,
 `idempotentHint`), so clients can skip confirmation prompts on reads and warn
 before destructive operations.
+
+## 🔒 Document access lockdown (this fork)
+
+This fork serves **only three hardcoded spreadsheets**, defined in
+`src/config/access-control.ts`:
+
+| Spreadsheet ID | Access |
+|---|---|
+| `1QU46m3yZkd_6U6L6ivhoFhcZ2EdjRjsB1ntQnrTUqz8` | Read/write |
+| `1icgOk0HyMiqZSuwi-4YaPw2PZfj-kRrc-fZN23fkIrI` | Read-only |
+| `1_r8FOkSOegIvdmcZL1JiTR9_UIKdMjZ5gi3ehUY0eUA` | Read-only |
+
+Enforcement happens in two places, both before any Google API call:
+
+- **Tool calls** — `assertToolCallAllowed` in the `CallTool` handler rejects any
+  call naming a spreadsheet outside the lists, and rejects write tools against
+  the read-only documents. Bare IDs and full `docs.google.com` URLs are both
+  accepted and normalised to the ID first, so neither form can slip past.
+- **Resource reads** — `spreadsheet://{id}/...` resources are a second entry
+  point that bypasses the tool filter, so they enforce the same allowlist.
+
+Two upstream tools were removed from the code entirely, not merely hidden, so
+clients can never see them in `tools/list`: `sheets_create_spreadsheet` and
+`sheets_copy_to` — both could create or write documents outside the allowlist.
+
+The OAuth scope (`spreadsheets`) is all-or-nothing at the Google level; it
+cannot name documents. The upstream half of the lockdown is therefore **Drive
+sharing**: share the write document with the service account as *Editor* and
+the two read-only documents as *Viewer*. Viewer sharing means Google itself
+returns 403 on any write to those documents, independent of this fork's code —
+the two layers fail independently.
+
+To change access: edit `src/config/access-control.ts`, mirror the change in the
+document sharing upstream, and update the tests. The boundary only moves through
+a reviewed commit, by design.
 
 ## 📋 Available Tools
 
@@ -397,11 +432,9 @@ before destructive operations.
 
 | Tool | Description | Key Parameters |
 |------|-------------|----------------|
-| `sheets_create_spreadsheet` | Create a new Google Sheets file | `title`, `sheets` (optional initial sheet configs) |
 | `sheets_insert_sheet` | Add a new sheet tab to an existing spreadsheet | `spreadsheetId`, `title`, `index` |
 | `sheets_delete_sheet` | Remove a sheet tab by its numeric sheet ID | `spreadsheetId`, `sheetId` |
 | `sheets_duplicate_sheet` | Copy a sheet within the same spreadsheet | `spreadsheetId`, `sheetId`, `newSheetName`, `insertSheetIndex` |
-| `sheets_copy_to` | Copy a sheet to a different spreadsheet | `spreadsheetId`, `sheetId`, `destinationSpreadsheetId` |
 | `sheets_update_sheet_properties` | Rename a sheet, change tab colour, toggle grid lines, etc. | `spreadsheetId`, `sheetId`, `title`, `gridProperties`, `tabColor` |
 | `sheets_batch_delete_sheets` | Delete multiple sheet tabs in one request | `spreadsheetId`, `sheetIds` (array) |
 

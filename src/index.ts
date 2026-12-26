@@ -36,6 +36,7 @@ import {
   ToolsetConfigError,
   TOOLSETS,
 } from './config/toolsets.js';
+import { assertToolCallAllowed } from './config/access-control.js';
 
 // Import all tools
 import * as tools from './tools/index.js';
@@ -61,11 +62,9 @@ const toolHandlers = new Map<string, (input: any) => Promise<any>>([
   ['sheets_batch_update_values', tools.handleBatchUpdateValues],
   ['sheets_append_values', tools.handleAppendValues],
   ['sheets_clear_values', tools.handleClearValues],
-  ['sheets_create_spreadsheet', tools.handleCreateSpreadsheet],
   ['sheets_insert_sheet', tools.handleInsertSheet],
   ['sheets_delete_sheet', tools.handleDeleteSheet],
   ['sheets_duplicate_sheet', tools.handleDuplicateSheet],
-  ['sheets_copy_to', tools.handleCopyTo],
   ['sheets_update_sheet_properties', tools.handleUpdateSheetProperties],
   ['sheets_format_cells', tools.formatCellsHandler],
   ['sheets_update_borders', tools.updateBordersHandler],
@@ -115,11 +114,9 @@ const allTools = [
   tools.batchUpdateValuesTool,
   tools.appendValuesTool,
   tools.clearValuesTool,
-  tools.createSpreadsheetTool,
   tools.insertSheetTool,
   tools.deleteSheetTool,
   tools.duplicateSheetTool,
-  tools.copyToTool,
   tools.updateSheetPropertiesTool,
   tools.formatCellsTool,
   tools.updateBordersTool,
@@ -228,6 +225,10 @@ async function main() {
           : `Unknown tool: ${name}`
       );
     }
+
+    // Document-level lockdown: this fork only serves the spreadsheets hardcoded
+    // in src/config/access-control.ts, and never writes to the read-only ones.
+    assertToolCallAllowed(name, args);
 
     const handler = toolHandlers.get(name);
     if (!handler) {

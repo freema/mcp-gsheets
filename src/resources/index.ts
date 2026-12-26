@@ -2,6 +2,7 @@ import { sheets_v4 } from 'googleapis';
 import { ReadResourceResult } from '@modelcontextprotocol/sdk/types.js';
 import { getAuthenticatedClient } from '../utils/google-auth.js';
 import { handleError } from '../utils/error-handler.js';
+import { assertDocumentAllowed } from '../config/access-control.js';
 
 export interface ParsedResourceUri {
   type: 'info' | 'sheets' | 'sheet-data';
@@ -207,6 +208,12 @@ export const resourceTemplates = [
  */
 export async function handleResourceRead(uri: string): Promise<ReadResourceResult> {
   const parsed = parseResourceUri(uri);
+
+  // Document-level lockdown: resource reads are a second entry point that
+  // bypasses the tool-call filter, so enforce the same allowlist here.
+  if (parsed) {
+    assertDocumentAllowed(parsed.spreadsheetId);
+  }
 
   if (!parsed) {
     throw new Error(
